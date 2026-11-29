@@ -302,6 +302,7 @@ function accountPanel(){
   if(here) box.append(h("a",{class:"mjs-b",href:"index.html",style:"text-align:center;text-decoration:none",text:"Voltar ao jogo"}));
   else if(creator) box.append(h("a",{class:"mjs-b",href:creator,target:IS_ANDROID?"_blank":"_self",style:"text-align:center;text-decoration:none",text:"Criar cards no site"}));
   box.append(h("button",{class:"mjs-b",type:"button",text:"Sair da conta",on:{click:()=>logout(false)}}));
+  if(window.MJAdmin) MJAdmin.mount(box,close); // conta mestra (admin.js)
   const delWrap=h("details",{},h("summary",{class:"mjs-n",style:"cursor:pointer",text:"Excluir minha conta"}));
   const conf=h("input",{type:"text",id:"mjs-del",placeholder:"EXCLUIR",autocomplete:"off"});
   const delMsg=h("p",{class:"mjs-m err","aria-live":"polite"});
