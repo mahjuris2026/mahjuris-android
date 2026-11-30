@@ -172,6 +172,10 @@ const CSS=`
 .mjs-f{display:flex;flex-direction:column;gap:4px}
 .mjs-f label{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#56696e);font-weight:600}
 .mjs-f input{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line,#c3cfcf);background:var(--bg,#fff);color:var(--fg,#15242a)}
+.mjs-pw{position:relative;display:flex}
+.mjs-pw input{flex:1;min-width:0;padding-right:48px}
+.mjs-eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:40px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:8px;cursor:pointer;color:var(--muted,#56696e)}
+.mjs-eye:hover,.mjs-eye[aria-pressed="true"]{color:var(--ink,#1d4f7a)}
 .mjs-b{font:600 .95rem var(--f-body,system-ui);border-radius:8px;padding:10px 14px;cursor:pointer;border:1px solid var(--line,#c3cfcf);background:var(--panel,#f6f9f8);color:var(--fg,#15242a)}
 .mjs-b.pri{background:var(--ink,#1d4f7a);border-color:var(--ink,#1d4f7a);color:var(--panel,#fff)}
 .mjs-b.dan{color:var(--err,#b3261e)}
@@ -212,8 +216,15 @@ function gate(mode,opt){
   const email=h("input",{type:"email",id:"mjs-email",autocomplete:"email",inputmode:"email",required:""});
   const pass=h("input",{type:"password",id:"mjs-pass",autocomplete:mode==="signup"?"new-password":"current-password",minlength:"8"});
   const pass2=h("input",{type:"password",id:"mjs-pass2",autocomplete:"new-password",minlength:"8"});
-  const show=h("input",{type:"checkbox",id:"mjs-show"});
-  show.addEventListener("change",()=>{ const t=show.checked?"text":"password"; pass.type=t; pass2.type=t; });
+  // olho / olho riscado dentro do campo de senha
+  const EYE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+  function withEye(inp){
+    const b=h("button",{type:"button",class:"mjs-eye","aria-label":"Mostrar a senha","aria-pressed":"false",title:"Mostrar a senha"}); b.innerHTML=EYE;
+    b.addEventListener("click",()=>{ const on=inp.type==="password"; inp.type=on?"text":"password"; b.innerHTML=on?EYE_OFF:EYE;
+      const l=on?"Esconder a senha":"Mostrar a senha"; b.setAttribute("aria-label",l); b.title=l; b.setAttribute("aria-pressed",on?"true":"false"); inp.focus(); });
+    return h("div",{class:"mjs-pw"},inp,b);
+  }
   const consent=h("input",{type:"checkbox",id:"mjs-consent"});
   const box=h("form",{class:"box",novalidate:""});
   const title=h("h1",{},"Mah",h("span",{text:"juris"}));
@@ -229,9 +240,8 @@ function gate(mode,opt){
     if(mode==="code") box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-code",text:"Código recebido por e-mail"}),code));
     const hasPass=mode!=="reset"&&!(mode==="code"&&opt.type!=="recovery");
     const newPass=mode==="signup"||mode==="newpass"||(mode==="code"&&opt.type==="recovery"); // senha nova: pede de novo para conferir
-    if(hasPass) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass",text:mode==="newpass"||mode==="code"?"Nova senha":"Senha"}),pass));
-    if(newPass) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass2",text:"Confirme a senha"}),pass2));
-    if(hasPass) box.append(h("label",{class:"mjs-ck"},show,h("span",{},"Mostrar a senha")));
+    if(hasPass) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass",text:mode==="newpass"||mode==="code"?"Nova senha":"Senha"}),withEye(pass)));
+    if(newPass) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass2",text:"Confirme a senha"}),withEye(pass2)));
     if(mode==="signup") box.append(h("label",{class:"mjs-ck"},consent,h("span",{},"Li e aceito a ",h("a",{href:privacyUrl(),target:"_blank",rel:"noopener",text:"Política de Privacidade"}),".")));
     const main=h("button",{type:"submit",class:"mjs-b pri",text:{login:"Entrar",signup:"Criar conta",reset:"Enviar código",newpass:"Salvar senha",code:opt.type==="recovery"?"Salvar nova senha":"Confirmar"}[mode]});
     box.append(main,msg);
