@@ -40,10 +40,10 @@ table{border-collapse:collapse;width:100%;font-size:.92rem} th,td{text-align:lef
     <p class="note" id="valid">Vale por 1 ano a partir do pagamento. Não há cobrança automática: para continuar, é só renovar quando quiser, e o novo ano é somado ao que faltar.</p>
     <div class="price" id="price"></div>
     <p id="grp" style="margin:0" hidden></p>
+    <p class="msg ok" id="cupom" hidden></p>
     <table>
       <tr><th></th><th>Free</th><th>Premium</th></tr>
       <tr><td>Jogadas</td><td id="l-plays"></td><td>Ilimitadas</td></tr>
-      <tr><td>Baralhos de fábrica</td><td>1º assunto de cada matéria</td><td>Todos (cerca de 2.700 pares)</td></tr>
       <tr><td>Baralhos seus</td><td id="l-own"></td><td>Sem limite</td></tr>
       <tr><td>Site e app na mesma conta</td><td>Sim</td><td>Sim</td></tr>
     </table>
@@ -57,10 +57,12 @@ table{border-collapse:collapse;width:100%;font-size:.92rem} th,td{text-align:lef
 window.MJ_START=function(){
   const C=window.MJ_CONFIG||{}, L=(window.MJPlan&&MJPlan.limits)||{}, $=id=>document.getElementById(id);
   const q0=new URLSearchParams(location.search), PL=(q0.get("plano")||"premium").replace(/[^a-z_]/g,"");
-  const G=C.planosGrupo||{}, grp=PL==="premium_plus"?G.plus:PL==="turma"?G.turma:null, plano=grp?PL:"premium";
+  const G=C.planosGrupo||{}, grp=PL==="turma"?G.turma:null, plano=grp?PL:"premium";
   if(grp){ $("titulo").textContent=grp.nome||"Mahjuris"; $("price").textContent=grp.preco||""; $("grp").hidden=false;
     $("grp").textContent="Inclui tudo do Premium e permite criar até "+(grp.grupos||"?")+" grupos de ranking com até "+(grp.pessoas||"?")+" pessoas cada."; }
   else $("price").textContent=C.premiumPreco||"Preço a definir";
+  const CUPOM=(q0.get("cupom")||"").toUpperCase().replace(/[^A-Z0-9_-]/g,"").slice(0,30);
+  if(CUPOM){ $("cupom").hidden=false; $("cupom").textContent="Cupom "+CUPOM+" aplicado: o valor com desconto aparece na tela do Mercado Pago."; }
   $("l-plays").textContent=(L.jogadasPorDia||5)+" por dia"; $("l-own").textContent="Até "+(L.baralhosProprios||2)+" (até "+(L.cartasPorBaralho||100)+" cartas cada)";
   const msg=(t,c)=>{$("msg").textContent=t; $("msg").className="msg"+(c?" "+c:"")};
   const done=()=>{ let pl={}; try{pl=JSON.parse(localStorage.getItem("mjsync.plan")||"{}")}catch(e){} const ate=pl.until?new Date(pl.until).toLocaleDateString("pt-BR"):null; $("buy").textContent="Renovar por mais 1 ano"; msg("Você é Premium"+(ate?" até "+ate:"")+". Bom estudo!","ok"); };
@@ -74,8 +76,13 @@ window.MJ_START=function(){
   $("buy").addEventListener("click",async()=>{
     const cl=window.MJSync&&MJSync.client; if(!cl||!MJSync.user||!MJSync.user.email){ msg("Entre na sua conta para continuar.","err"); return; }
     $("buy").disabled=true; msg("Abrindo o Mercado Pago…");
-    try{ const {data,error}=await cl.functions.invoke("mp-checkout",{body:{plano}}); if(error||!data||!data.url) throw error||new Error("sem link"); location.href=data.url; }
-    catch(e){ $("buy").disabled=false; msg("A venda pelo site ainda não está ativa ou houve um erro. Tente de novo mais tarde.","err"); }
+    try{ const {data,error}=await cl.functions.invoke("mp-checkout",{body:{plano,cupom:CUPOM||undefined}});
+      let code=data&&data.error; if(error&&error.context&&error.context.json){ try{ code=(await error.context.json()).error }catch(x){} }
+      if(code&&/^cupom_/.test(code)) throw new Error(code);
+      if(error||!data||!data.url) throw error||new Error("sem link"); location.href=data.url; }
+    catch(e){ $("buy").disabled=false; const m=String(e&&e.message||"");
+      const cm={cupom_invalido:"Não achei esse cupom.",cupom_vencido:"Este cupom já venceu.",cupom_esgotado:"Este cupom já foi usado o máximo de vezes.",cupom_ja_usado:"Você já usou este cupom.",cupom_outro_plano:"Este cupom vale para outro plano.",cupom_nao_e_desconto:"Este cupom é de acesso grátis: use em Conta > Tenho um cupom, no app ou no site.",cupom_gratis:"Este cupom dá 100% de desconto: use em Tenho um cupom, na tela de planos."}[(m.match(/cupom_[a-z_]+/)||[])[0]];
+      msg(cm?cm+" Para pagar sem cupom, abra esta página sem o código.":"A venda pelo site ainda não está ativa ou houve um erro. Tente de novo mais tarde.","err"); }
   });
 };
 if(!window.MJSync) window.MJ_START();

@@ -27,9 +27,12 @@ Deno.serve(async (req) => {
     });
     if (!r.ok) return new Response("pagamento não encontrado", { status: 200 });
     const p = await r.json();
-    const [uid, plano] = String(p.external_reference ?? "").split("|");
+    const [uid, plano, cupom] = String(p.external_reference ?? "").split("|");
     const cfg = PLANOS[plano ?? "premium"] ?? PLANOS.premium;
-    const preco = Number(Deno.env.get(cfg.env) ?? cfg.padrao);
+    // com cupom, o valor esperado é o que o mp-checkout gravou no pagamento (metadata, criada pelo servidor)
+    const cheio = Number(Deno.env.get(cfg.env) ?? cfg.padrao);
+    const comCupom = cupom && p.metadata && Number(p.metadata.valor) > 0 ? Number(p.metadata.valor) : NaN;
+    const preco = cupom && !isNaN(comCupom) ? comCupom : cheio;
     if (p.status !== "approved" || p.currency_id !== "BRL" || Number(p.transaction_amount) + 0.001 < preco || !uid) {
       return new Response("não aprovado", { status: 200 });
     }
@@ -57,6 +60,7 @@ Deno.serve(async (req) => {
     }
     const { error } = await admin.from("profiles").update(upd).eq("id", uid);
     if (error) return new Response("erro ao gravar: " + error.message, { status: 500 });
+    if (cupom) await admin.rpc("coupon_mark_used", { p_code: cupom, p_user: uid, p_ref: String(p.id) });
     return new Response("ok", { status: 200 });
   } catch (e) {
     return new Response("erro: " + String(e), { status: 500 });
