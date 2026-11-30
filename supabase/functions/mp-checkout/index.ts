@@ -15,7 +15,7 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const PLANOS: Record<string, { titulo: string; env: string; padrao: number }> = {
   premium: { titulo: "Mahjuris Premium (1 ano)", env: "PRECO_PREMIUM", padrao: 19.9 },
   premium_plus: { titulo: "Mahjuris Premium Plus (1 ano)", env: "PRECO_PLUS", padrao: 39.9 },
-  turma: { titulo: "Mahjuris Plano Turma (1 ano)", env: "PRECO_TURMA", padrao: 99.9 },
+  turma: { titulo: "Mahjuris Premium Docente (1 ano)", env: "PRECO_TURMA", padrao: 99.9 },
 };
 
 Deno.serve(async (req) => {
@@ -29,12 +29,24 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const plano = PLANOS[body?.plano] ? body.plano : "premium";
     const p = PLANOS[plano];
-    const preco = Number(Deno.env.get(p.env) ?? p.padrao);
+    let preco = Number(Deno.env.get(p.env) ?? p.padrao);
+    // cupom de desconto (supabase/desenvolvedor.sql): a função do banco confere validade, limite e plano
+    const cupom = typeof body?.cupom === "string" ? body.cupom.trim().toUpperCase().slice(0, 30) : "";
+    let pct = 0;
+    if (cupom) {
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { data, error } = await admin.rpc("coupon_discount", { p_code: cupom, p_user: user.id, p_plano: plano });
+      if (error) return json({ error: (error.message.match(/cupom_[a-z_]+/) ?? ["cupom_invalido"])[0] }, 400);
+      pct = Math.max(0, Math.min(100, Number(data) || 0));
+      if (pct >= 100) return json({ error: "cupom_gratis" }, 400);
+      preco = Math.max(1, Math.round(preco * (100 - pct)) / 100);
+    }
     const site = (Deno.env.get("SITE_URL") ?? "").replace(/\/+$/, "");
     const pref = {
-      items: [{ id: "mahjuris-" + plano, title: p.titulo, quantity: 1, currency_id: "BRL", unit_price: preco }],
+      items: [{ id: "mahjuris-" + plano, title: p.titulo + (pct ? ` (cupom ${pct}%)` : ""), quantity: 1, currency_id: "BRL", unit_price: preco }],
       payer: { email: user.email },
-      external_reference: user.id + "|" + plano,
+      external_reference: user.id + "|" + plano + (cupom ? "|" + cupom : ""),
+      metadata: { valor: preco, cupom: cupom || null, percent: pct },
       notification_url: Deno.env.get("SUPABASE_URL")!.replace(/\/+$/, "") + "/functions/v1/mp-webhook",
       back_urls: { success: site + "/premium.html?ok=1", pending: site + "/premium.html?pendente=1", failure: site + "/premium.html?erro=1" },
       auto_return: "approved",
