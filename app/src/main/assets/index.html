@@ -1283,7 +1283,7 @@ function checkEnd(){
   const row=document.createElement("div"); row.className="row";
   row.appendChild(button("Jogar a fase "+(done+1),"btn primary",()=>newGame()));
   row.appendChild(button("Voltar ao menu","btn",()=>toMenu()));
-  d.appendChild(row); showLocked();
+  d.appendChild(row); if(window.MJPlan&&MJPlan.promoEl){ const pe=MJPlan.promoEl(); if(pe) d.appendChild(pe); } showLocked();
 }
 function meterEl(st){
   const w=document.createElement("div"); w.style.cssText="display:flex;flex-direction:column;gap:4px";
@@ -1308,7 +1308,7 @@ function deckDone(deck,lastPhase){
   row.appendChild(button("Refazer o baralho inteiro",sr.due.length?"btn":"btn primary",()=>{hideOverlay(); playWhole(base)}));
   row.appendChild(button("Escolher as cartas","btn",()=>{ delete $("overlay").dataset.lock; pickCards(base,playedPairs(base),wrongPairs(base)); }));
   row.appendChild(button("Voltar ao menu","btn",()=>toMenu()));
-  d.appendChild(row); showLocked();
+  d.appendChild(row); if(window.MJPlan&&MJPlan.promoEl){ const pe=MJPlan.promoEl(); if(pe) d.appendChild(pe); } showLocked();
 }
 function gameOver(){
   const deck=deckById(G.deckId), P=prog(deck.id);
@@ -1323,7 +1323,7 @@ function gameOver(){
   const row=document.createElement("div"); row.className="row";
   row.appendChild(button("Jogar a fase "+G.phase+" de novo","btn primary",()=>newGame()));
   row.appendChild(button("Voltar ao menu","btn",()=>toMenu()));
-  d.appendChild(row); showLocked();
+  d.appendChild(row); if(window.MJPlan&&MJPlan.promoEl){ const pe=MJPlan.promoEl(); if(pe) d.appendChild(pe); } showLocked();
 }
 function renderDecksIfOpen(){ if(!$("view-decks").hidden) renderDecks(); }
 function hideOverlay(){$("overlay").hidden=true; delete $("overlay").dataset.lock}

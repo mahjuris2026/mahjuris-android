@@ -150,7 +150,12 @@ async function groupsSection(box){
     const info=el("div","dy-stw"); info.appendChild(el("strong",null,"Quer criar o seu próprio grupo?"));
     const ul=el("ul"); ul.style.cssText="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:.9rem";
     [PLANS.plus,PLANS.turma].forEach(p=>ul.appendChild(el("li",null,p.nome+" ("+p.preco+"): tudo do Premium e mais até "+p.grupos+" grupos de até "+p.pessoas+" pessoas"+(p===PLANS.turma?". Feito para professores e cursinhos.":"."))));
-    info.append(ul,el("p","note","A compra desses planos chega numa próxima atualização. Enquanto isso, entre num grupo com o código que alguém te passar."));
+    info.appendChild(ul);
+    if(window.MJAndroid&&window.MJAndroid.buyPlan&&window.MJPlan&&MJPlan.buyPlan){
+      const br=el("div","dy-row"); br.style.flexWrap="wrap";
+      [["premium_plus",PLANS.plus],["turma",PLANS.turma]].forEach(([id,p])=>{ const pr=MJPlan.planPrice(id); br.appendChild(btn("Assinar o "+p.nome+(pr?" ("+pr+")":""),"btn"+(id==="premium_plus"?" primary":""),()=>MJPlan.buyPlan(id))); });
+      info.append(br,el("p","note","Depois da compra, o app confere com a Google e libera os grupos na sua conta. Também dá para entrar num grupo com o código que alguém te passar."));
+    } else info.appendChild(el("p","note","Assine o "+PLANS.plus.nome+" ou o "+PLANS.turma.nome+" pelo app Mahjuris no Android. Enquanto isso, entre num grupo com o código que alguém te passar."));
     sec.appendChild(info);
   }
 }

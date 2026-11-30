@@ -211,6 +211,9 @@ function gate(mode,opt){
   const msg=h("p",{class:"mjs-m","aria-live":"polite"});
   const email=h("input",{type:"email",id:"mjs-email",autocomplete:"email",inputmode:"email",required:""});
   const pass=h("input",{type:"password",id:"mjs-pass",autocomplete:mode==="signup"?"new-password":"current-password",minlength:"8"});
+  const pass2=h("input",{type:"password",id:"mjs-pass2",autocomplete:"new-password",minlength:"8"});
+  const show=h("input",{type:"checkbox",id:"mjs-show"});
+  show.addEventListener("change",()=>{ const t=show.checked?"text":"password"; pass.type=t; pass2.type=t; });
   const consent=h("input",{type:"checkbox",id:"mjs-consent"});
   const box=h("form",{class:"box",novalidate:""});
   const title=h("h1",{},"Mah",h("span",{text:"juris"}));
@@ -224,7 +227,11 @@ function gate(mode,opt){
     if(opt.email) email.value=opt.email;
     if(mode!=="newpass"&&mode!=="code") box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-email",text:"E-mail"}),email));
     if(mode==="code") box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-code",text:"Código recebido por e-mail"}),code));
-    if(mode!=="reset"&&!(mode==="code"&&opt.type!=="recovery")) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass",text:mode==="newpass"||mode==="code"?"Nova senha":"Senha"}),pass));
+    const hasPass=mode!=="reset"&&!(mode==="code"&&opt.type!=="recovery");
+    const newPass=mode==="signup"||mode==="newpass"||(mode==="code"&&opt.type==="recovery"); // senha nova: pede de novo para conferir
+    if(hasPass) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass",text:mode==="newpass"||mode==="code"?"Nova senha":"Senha"}),pass));
+    if(newPass) box.append(h("div",{class:"mjs-f"},h("label",{for:"mjs-pass2",text:"Confirme a senha"}),pass2));
+    if(hasPass) box.append(h("label",{class:"mjs-ck"},show,h("span",{},"Mostrar a senha")));
     if(mode==="signup") box.append(h("label",{class:"mjs-ck"},consent,h("span",{},"Li e aceito a ",h("a",{href:privacyUrl(),target:"_blank",rel:"noopener",text:"Política de Privacidade"}),".")));
     const main=h("button",{type:"submit",class:"mjs-b pri",text:{login:"Entrar",signup:"Criar conta",reset:"Enviar código",newpass:"Salvar senha",code:opt.type==="recovery"?"Salvar nova senha":"Confirmar"}[mode]});
     box.append(main,msg);
@@ -240,6 +247,7 @@ function gate(mode,opt){
       if(mode!=="newpass"&&!/^\S+@\S+\.\S+$/.test(em)){ msg.className="mjs-m err"; msg.textContent="Digite um e-mail válido."; return; }
       if(mode==="code"&&!/^\d{6,10}$/.test(code.value.trim())){ msg.className="mjs-m err"; msg.textContent="Digite o código de números que chegou no seu e-mail."; return; }
       if(mode!=="reset"&&!(mode==="code"&&opt.type!=="recovery")&&pw.length<8){ msg.className="mjs-m err"; msg.textContent="A senha precisa ter pelo menos 8 caracteres."; return; }
+      if(newPass&&pw!==pass2.value){ msg.className="mjs-m err"; msg.textContent="As duas senhas não são iguais. Digite de novo."; pass2.focus(); return; }
       if(mode==="signup"&&!consent.checked){ msg.className="mjs-m err"; msg.textContent="Para criar a conta, marque que leu e aceita a Política de Privacidade."; return; }
       main.disabled=true; msg.textContent="Aguarde…";
       try{
@@ -296,7 +304,7 @@ function accountPanel(){
   const syncB=h("button",{class:"mjs-b pri",type:"button",text:"Sincronizar agora",on:{click:async()=>{syncB.disabled=true; syncB.textContent="Sincronizando…"; await push(); await pull(); syncB.disabled=false; syncB.textContent="Sincronizar agora"; status(); if(!pendingRemote) toast(online()?"Tudo em dia.":"Sem internet agora.")}}});
   box.append(syncB);
   box.append(h("p",{class:"mjs-n",text:isPremium()?"Plano: Premium"+(readJ("mjsync.plan",{}).until?" até "+new Date(readJ("mjsync.plan",{}).until).toLocaleDateString("pt-BR"):"")+".":"Plano: Free."}));
-  if(!isPremium()&&window.MJPlan) box.append(h("button",{class:"mjs-b",type:"button",text:"Conhecer o Premium",on:{click:()=>{close(); MJPlan.upsell()}}}));
+  if(window.MJPlan&&readJ("mjsync.plan",{}).source!=="mestre") box.append(h("button",{class:"mjs-b",type:"button",text:isPremium()?"Ver os planos":"Conhecer os planos",on:{click:()=>{close(); MJPlan.upsell("planos")}}}));
   const creator=IS_ANDROID?(SITE?SITE+"/criar.html":null):"criar.html";
   const here=/criar\.html/.test(location.pathname);
   if(here) box.append(h("a",{class:"mjs-b",href:"index.html",style:"text-align:center;text-decoration:none",text:"Voltar ao jogo"}));

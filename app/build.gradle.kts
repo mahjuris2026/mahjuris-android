@@ -14,8 +14,8 @@ android {
         applicationId = "app.mahjuris"
         minSdk = 24
         targetSdk = 36
-        versionCode = 13
-        versionName = "2.1"
+        versionCode = 14
+        versionName = "2.2"
     }
 
     signingConfigs {
@@ -50,4 +50,6 @@ android {
 
 dependencies {
     implementation("com.android.billingclient:billing:8.0.0")
+    // a biblioteca de cobrança traz androidx.fragment 1.1.0, que a Play recusa (exige 1.2.1+): força uma versão atual
+    implementation("androidx.fragment:fragment:1.8.5")
 }
