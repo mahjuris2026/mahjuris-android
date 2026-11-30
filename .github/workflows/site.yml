@@ -1,0 +1,38 @@
+name: Publicar site
+
+# A cada mudança no jogo (assets do app) ou nas páginas do site, gera o site e publica no GitHub Pages (ramo gh-pages).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/src/main/assets/**"
+      - "web/**"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar o site
+        run: python3 web/montar_site.py _site
+      - name: Publicar no ramo gh-pages
+        run: |
+          cd _site
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Site gerado de ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+      - name: Guardar os baralhos completos (para o bucket premium do Supabase)
+        uses: actions/upload-artifact@v4
+        with:
+          name: baralhos-premium
+          path: _premium/baralhos.json
