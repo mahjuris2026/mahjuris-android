@@ -318,6 +318,15 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void buyPremium() { buyPremium(""); }
+        /** Abre a compra de um plano: "premium", "premium_plus" ou "turma". */
+        @JavascriptInterface
+        public void buyPlan(final String productId, final String accountId) {
+            if (!trusted) return;
+            runOnUiThread(new Runnable() { public void run() { if (billing != null) billing.buy(productId, accountId); } });
+        }
+        /** Preço de um plano como a Play mostra, ou "". */
+        @JavascriptInterface
+        public String planPrice(String productId) { return !trusted || billing == null ? "" : billing.price(productId); }
         /** Dados da assinatura ativa na Play (JSON com purchaseToken), ou "" se não houver. */
         @JavascriptInterface
         public String playPremium() { return !trusted || billing == null ? "" : billing.activeJson; }

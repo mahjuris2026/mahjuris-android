@@ -22,18 +22,22 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Assinatura "premium" pela Google Play (Play Billing Library).
- * O jogo (plan.js) chama MJAndroid.buyPremium(); quando a Play confirma uma assinatura ativa,
+ * Assinaturas pela Google Play (Play Billing Library): "premium" (R$ 19,90/ano),
+ * "premium_plus" (R$ 39,90/ano) e "turma" (R$ 99,90/ano).
+ * O jogo chama MJAndroid.buyPlan(productId, conta); quando a Play confirma uma assinatura ativa,
  * avisamos a página com window.mjPremiumChanged({source:"play", productId, purchaseToken, ...}).
  * A validação definitiva (premium_until na conta) é feita no servidor com o purchaseToken.
  */
 class PlayBilling implements PurchasesUpdatedListener {
     static final String PRODUCT_ID = "premium";
+    /** do menor para o maior: se a pessoa tiver mais de uma, vale a maior */
+    static final String[] PRODUCTS = {"premium", "premium_plus", "turma"};
 
     final Activity act;
     final WebView web;
     final BillingClient client;
-    volatile ProductDetails details;
+    final java.util.Map<String, ProductDetails> details = new java.util.concurrent.ConcurrentHashMap<>();
+    volatile String activeProduct = "";
     volatile String activeToken = "";
     volatile String activeJson = "";
     volatile boolean ready;
@@ -62,28 +66,34 @@ class PlayBilling implements PurchasesUpdatedListener {
     }
 
     void loadDetails() {
-        QueryProductDetailsParams p = QueryProductDetailsParams.newBuilder()
-            .setProductList(Collections.singletonList(QueryProductDetailsParams.Product.newBuilder()
-                .setProductId(PRODUCT_ID)
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build()))
-            .build();
+        java.util.ArrayList<QueryProductDetailsParams.Product> ps = new java.util.ArrayList<>();
+        for (String id : PRODUCTS) ps.add(QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(id).setProductType(BillingClient.ProductType.SUBS).build());
+        QueryProductDetailsParams p = QueryProductDetailsParams.newBuilder().setProductList(ps).build();
         client.queryProductDetailsAsync(p, (r, result) -> {
             List<ProductDetails> list = result.getProductDetailsList();
-            if (r.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null && !list.isEmpty()) details = list.get(0);
+            if (r.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null)
+                for (ProductDetails d : list) details.put(d.getProductId(), d);
         });
     }
 
     /** Preço formatado do plano (ex.: "R$ 19,90"), ou "" se a Play ainda não respondeu. */
-    String price() {
-        ProductDetails d = details;
+    String price() { return price(PRODUCT_ID); }
+    String price(String productId) {
+        ProductDetails d = productId == null ? null : details.get(productId);
         if (d == null || d.getSubscriptionOfferDetails() == null || d.getSubscriptionOfferDetails().isEmpty()) return "";
         List<ProductDetails.PricingPhase> ph = d.getSubscriptionOfferDetails().get(0).getPricingPhases().getPricingPhaseList();
         return ph.isEmpty() ? "" : ph.get(ph.size() - 1).getFormattedPrice();
     }
 
-    void buy(String accountId) {
-        ProductDetails d = details;
+    static boolean known(String id) { for (String x : PRODUCTS) if (x.equals(id)) return true; return false; }
+    static int rank(String id) { for (int i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].equals(id)) return i; return -1; }
+    static String productOf(Purchase p) { String best = ""; for (String id : p.getProducts()) if (rank(id) > rank(best)) best = id; return best; }
+
+    void buy(String accountId) { buy(PRODUCT_ID, accountId); }
+    void buy(String productId, String accountId) {
+        if (!known(productId)) productId = PRODUCT_ID;
+        ProductDetails d = details.get(productId);
         if (!ready || d == null || d.getSubscriptionOfferDetails() == null || d.getSubscriptionOfferDetails().isEmpty()) {
             toast("A assinatura ainda não está disponível. Confira a internet e tente de novo.");
             if (ready) loadDetails(); else connect();
@@ -117,21 +127,21 @@ class PlayBilling implements PurchasesUpdatedListener {
         if (!ready) return;
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(), (r, list) -> {
             if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) return;
-            String token = "";
+            Purchase best = null;
             for (Purchase p : list) {
-                if (p.getProducts().contains(PRODUCT_ID) && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                    token = p.getPurchaseToken();
-                    handle(p, false);
-                }
+                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && rank(productOf(p)) >= 0
+                    && (best == null || rank(productOf(p)) > rank(productOf(best)))) best = p;
             }
-            if (token.isEmpty()) { activeToken = ""; activeJson = ""; }
+            if (best == null) { activeToken = ""; activeJson = ""; activeProduct = ""; }
+            else { activeToken = ""; activeProduct = ""; handle(best, false); }
         });
     }
 
     /** fresh = compra que acabou de acontecer (avisa a página, que valida e recarrega);
      *  nas consultas ao abrir o app só guardamos o token, que o plan.js lê com playPremiumToken(). */
     void handle(final Purchase p, boolean fresh) {
-        if (!p.getProducts().contains(PRODUCT_ID)) return;
+        final String product = productOf(p);
+        if (rank(product) < 0) return;
         if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
             toast("Pagamento pendente. O Premium é liberado assim que a Google confirmar.");
             return;
@@ -141,11 +151,14 @@ class PlayBilling implements PurchasesUpdatedListener {
             // Sem reconhecimento em 3 dias a Google devolve o dinheiro.
             client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.getPurchaseToken()).build(), r -> { });
         }
+        // nas consultas, não troca um plano maior já guardado por um menor
+        if (!fresh && rank(product) < rank(activeProduct) && !activeToken.isEmpty()) return;
         activeToken = p.getPurchaseToken();
+        activeProduct = product;
         try {
             JSONObject o = new JSONObject();
             o.put("source", "play");
-            o.put("productId", PRODUCT_ID);
+            o.put("productId", product);
             o.put("packageName", act.getPackageName());
             o.put("purchaseToken", p.getPurchaseToken());
             o.put("orderId", p.getOrderId() == null ? "" : p.getOrderId());

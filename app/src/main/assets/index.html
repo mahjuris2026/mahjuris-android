@@ -52,7 +52,7 @@ header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:spac
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .field{display:flex;flex-direction:column;gap:3px;min-width:0}
 .field label{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
-select,input[type=text],textarea{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
+select,input[type=text],input[type=email],textarea{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
 textarea{resize:vertical;min-height:64px;width:100%}
 .btn{font:600 .9rem var(--f-body);border-radius:8px;padding:8px 14px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--panel)}
@@ -246,6 +246,7 @@ textarea{resize:vertical;min-height:64px;width:100%}
       <button id="tab-diary" aria-pressed="false">Diário</button>
       <button id="tab-rank" aria-pressed="false">Ranking</button>
       <button id="tab-stats" aria-pressed="false">Estatísticas</button>
+      <button id="tab-dev" aria-pressed="false" hidden>Desenvolvedor</button>
     </div>
   </header>
 
@@ -316,6 +317,10 @@ textarea{resize:vertical;min-height:64px;width:100%}
 
   <section id="view-rank" hidden>
     <div class="panel tempo" id="rank-box"></div>
+  </section>
+
+  <section id="view-dev" hidden>
+    <div class="panel tempo" id="dev-box"></div>
   </section>
 
   <section id="view-stats" hidden>
@@ -1283,7 +1288,7 @@ function checkEnd(){
   const row=document.createElement("div"); row.className="row";
   row.appendChild(button("Jogar a fase "+(done+1),"btn primary",()=>newGame()));
   row.appendChild(button("Voltar ao menu","btn",()=>toMenu()));
-  d.appendChild(row); showLocked();
+  d.appendChild(row); if(window.MJPlan&&MJPlan.promoEl){ const pe=MJPlan.promoEl(); if(pe) d.appendChild(pe); } showLocked();
 }
 function meterEl(st){
   const w=document.createElement("div"); w.style.cssText="display:flex;flex-direction:column;gap:4px";
@@ -1308,7 +1313,7 @@ function deckDone(deck,lastPhase){
   row.appendChild(button("Refazer o baralho inteiro",sr.due.length?"btn":"btn primary",()=>{hideOverlay(); playWhole(base)}));
   row.appendChild(button("Escolher as cartas","btn",()=>{ delete $("overlay").dataset.lock; pickCards(base,playedPairs(base),wrongPairs(base)); }));
   row.appendChild(button("Voltar ao menu","btn",()=>toMenu()));
-  d.appendChild(row); showLocked();
+  d.appendChild(row); if(window.MJPlan&&MJPlan.promoEl){ const pe=MJPlan.promoEl(); if(pe) d.appendChild(pe); } showLocked();
 }
 function gameOver(){
   const deck=deckById(G.deckId), P=prog(deck.id);
@@ -1323,7 +1328,7 @@ function gameOver(){
   const row=document.createElement("div"); row.className="row";
   row.appendChild(button("Jogar a fase "+G.phase+" de novo","btn primary",()=>newGame()));
   row.appendChild(button("Voltar ao menu","btn",()=>toMenu()));
-  d.appendChild(row); showLocked();
+  d.appendChild(row); if(window.MJPlan&&MJPlan.promoEl){ const pe=MJPlan.promoEl(); if(pe) d.appendChild(pe); } showLocked();
 }
 function renderDecksIfOpen(){ if(!$("view-decks").hidden) renderDecks(); }
 function hideOverlay(){$("overlay").hidden=true; delete $("overlay").dataset.lock}
@@ -1484,9 +1489,9 @@ function renderFsBtn(){
 }
 document.addEventListener("fullscreenchange",()=>{ if(!hasNativeFs()){ UI.fs=!!document.fullscreenElement; uiSave(); } renderFsBtn(); setTimeout(()=>{ if(G&&!$("view-play").hidden) renderBoard() },200); });
 function setView(v){
-  ["menu","play","decks","stats","diary","rank"].forEach(k=>{const el=$("view-"+k); el.hidden=k!==v; el.style.display=k===v?((k==="play"||k==="menu")?"flex":""):"none"});
+  ["menu","play","decks","stats","diary","rank","dev"].forEach(k=>{const el=$("view-"+k); el.hidden=k!==v; el.style.display=k===v?((k==="play"||k==="menu")?"flex":""):"none"});
   $("hdr").hidden=v==="play";
-  $("tab-play").setAttribute("aria-pressed",v==="menu"); $("tab-decks").setAttribute("aria-pressed",v==="decks"); $("tab-stats").setAttribute("aria-pressed",v==="stats"); $("tab-diary").setAttribute("aria-pressed",v==="diary"); $("tab-rank").setAttribute("aria-pressed",v==="rank");
+  $("tab-play").setAttribute("aria-pressed",v==="menu"); $("tab-decks").setAttribute("aria-pressed",v==="decks"); $("tab-stats").setAttribute("aria-pressed",v==="stats"); $("tab-diary").setAttribute("aria-pressed",v==="diary"); $("tab-rank").setAttribute("aria-pressed",v==="rank"); $("tab-dev").setAttribute("aria-pressed",v==="dev");
   if(v!=="diary") stwStop();
   if(v==="play"){ if(UI.fs) applyFs(true); renderFsBtn(); renderClockVis(); } else if(isFs()) applyFs(false);
   if(v==="play"&&G) renderBoard();
@@ -1546,6 +1551,7 @@ $("tab-decks").addEventListener("click",()=>{renderDecks(); setView("decks")});
 $("tab-stats").addEventListener("click",()=>{renderTempo(); setView("stats")});
 $("tab-diary").addEventListener("click",()=>{setView("diary"); renderDiary()});
 $("tab-rank").addEventListener("click",()=>{setView("rank"); renderRank()});
+$("tab-dev").addEventListener("click",()=>{setView("dev"); if(window.MJAdmin&&MJAdmin.renderTab) MJAdmin.renderTab($("dev-box"));});
 $("sel-mat").addEventListener("change",()=>{fillDecks($("sel-mat").value); renderMenu()});
 ["sel-deck","sel-mode","sel-stack","sel-size"].forEach(id=>$(id).addEventListener("change",()=>renderMenu()));
 $("btn-play").addEventListener("click",startGame);
@@ -1755,6 +1761,18 @@ $("imp-file").addEventListener("change",async e=>{
 $("tm-btn").addEventListener("click",()=>{ if(T.user) userResume(); else userPause(); });
 tRender();
 renderDeckSelect(); renderDecks(); setView("menu"); initRemote();
+/* para a aba Desenvolvedor (admin.js): listar baralhos para dar de presente e receber presentes */
+window.MJDecks={
+  list(){ return allDecks().filter(d=>d!==SAMPLE&&!d.temp).map(d=>({id:d.id,name:d.name,group:groupOf(d),n:d.pairs.length,own:!d.builtin})); },
+  get(id){ const d=deckById(id); if(!d) return null; return {name:d.name,group:d.group||groupOf(d),pairs:d.pairs.map(p=>{ const q={type:p.type,front:p.front,back:p.back}; if(p.sub) q.sub=p.sub; return q; })}; },
+  addGift(giftId,list){ if(decks.some(x=>x.giftId===giftId)) return 0; let n=0;
+    (list||[]).forEach(g=>{ if(!g||!Array.isArray(g.pairs)) return;
+      const nd={id:uid(),name:String(g.name||"Presente").slice(0,120),gift:true,giftId,pairs:g.pairs.filter(p=>p&&p.front&&p.back).map(p=>{ const q={id:uid(),type:String(p.type||"pergunta"),front:String(p.front),back:String(p.back)}; if(p.sub) q.sub=String(p.sub); return q; })};
+      if(g.group) nd.group=String(g.group).slice(0,120); decks.push(nd); persist(nd); n++; });
+    if(n){ renderDeckSelect(); renderDecksIfOpen(); } return n; },
+  show(on){ const b=$("tab-dev"); if(b) b.hidden=!on; }
+};
+if(window.MJAdmin&&MJAdmin.started) MJAdmin.started();
 };
 if(!window.MJSync) window.MJ_START();
 </script>

@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const CFG=window.MJ_CONFIG||{};
-const PLANS=Object.assign({plus:{nome:"Premium Plus",preco:"R$ 39,90 por ano",grupos:5,pessoas:10},turma:{nome:"Plano Turma",preco:"R$ 99,90 por ano",grupos:20,pessoas:40}},CFG.planosGrupo||{});
+const PLANS={turma:Object.assign({nome:"Premium Docente",preco:"R$ 99,90 por ano",grupos:20,pessoas:40},(CFG.planosGrupo||{}).turma||{})};
 const NICK_RE=/^[A-Za-z0-9_.À-ÿ-]{3,20}$/;
 const LKEY="mjrank.nick"; // fora do prefixo mahjuris.: não sincroniza, é só um lembrete local
 const S={me:null,groups:[],scope:"",period:"semana",order:"pontos",open:null,people:{},editNick:false,box:null,busy:false,arm:null};
@@ -148,9 +148,11 @@ async function groupsSection(box){
     sec.appendChild(cf);
   } else {
     const info=el("div","dy-stw"); info.appendChild(el("strong",null,"Quer criar o seu próprio grupo?"));
-    const ul=el("ul"); ul.style.cssText="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:.9rem";
-    [PLANS.plus,PLANS.turma].forEach(p=>ul.appendChild(el("li",null,p.nome+" ("+p.preco+"): tudo do Premium e mais até "+p.grupos+" grupos de até "+p.pessoas+" pessoas"+(p===PLANS.turma?". Feito para professores e cursinhos.":"."))));
-    info.append(ul,el("p","note","A compra desses planos chega numa próxima atualização. Enquanto isso, entre num grupo com o código que alguém te passar."));
+    const p=PLANS.turma;
+    info.appendChild(el("p",null,"Com o "+p.nome+" ("+p.preco+") você cria até "+p.grupos+" grupos de até "+p.pessoas+" pessoas, com ranking próprio. Feito para professores, mentores e cursinhos."));
+    const br=el("div","dy-row"); br.style.flexWrap="wrap";
+    br.appendChild(btn("Conhecer o "+p.nome,"btn primary",()=>{ if(window.MJPlan) MJPlan.upsell("planos"); }));
+    info.append(br,el("p","note","Para entrar no grupo de alguém, use o código de convite que a pessoa te passar."));
     sec.appendChild(info);
   }
 }
