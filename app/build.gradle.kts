@@ -52,4 +52,6 @@ dependencies {
     implementation("com.android.billingclient:billing:8.0.0")
     // a biblioteca de cobrança traz androidx.fragment 1.1.0, que a Play recusa (exige 1.2.1+): força uma versão atual
     implementation("androidx.fragment:fragment:1.8.5")
+    // alinha as partes da biblioteca do Kotlin (sem isso: "Duplicate class kotlin..." entre stdlib 1.8 e stdlib-jdk7/jdk8 1.6)
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
 }
