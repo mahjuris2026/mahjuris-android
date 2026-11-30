@@ -229,7 +229,7 @@ function gate(mode,opt){
   const box=h("form",{class:"box",novalidate:""});
   const title=h("h1",{},"Mah",h("span",{text:"juris"}));
   const code=h("input",{type:"text",id:"mjs-code",inputmode:"numeric",autocomplete:"one-time-code",maxlength:"10"});
-  const sub=h("p",{class:"mjs-n",text:mode==="code"?(opt.type==="recovery"?"Enviamos um código para "+opt.email+". Digite o código e a sua nova senha.":"Enviamos um código para "+opt.email+". Digite o código para confirmar a conta."):mode==="signup"?"Crie a sua conta. Os seus baralhos, o progresso e as estatísticas ficam guardados na nuvem e aparecem no site e no app.":mode==="reset"?"Informe o seu e-mail. Vamos mandar um código para você criar uma senha nova.":mode==="newpass"?"Digite a sua nova senha.":"Entre na sua conta para jogar. Os seus dados ficam salvos na nuvem e funcionam também sem internet."});
+  const sub=h("p",{class:"mjs-n",text:mode==="code"?(opt.type==="recovery"?"Se existe uma conta com "+opt.email+", enviamos um código para ele. Pode levar alguns minutos; veja também a caixa de spam. Ainda não tem conta? Volte e toque em Criar conta.":"Enviamos um código para "+opt.email+". Digite o código para confirmar a conta."):mode==="signup"?"Crie a sua conta. Os seus baralhos, o progresso e as estatísticas ficam guardados na nuvem e aparecem no site e no app.":mode==="reset"?"Informe o seu e-mail. Vamos mandar um código para você criar uma senha nova.":mode==="newpass"?"Digite a sua nova senha.":"Entre na sua conta para jogar. Os seus dados ficam salvos na nuvem e funcionam também sem internet."});
   box.append(title,sub);
   if(!client){
     box.append(h("p",{class:"mjs-m err",text:"O login ainda não foi configurado neste site (faltam as chaves no arquivo config.js)."}),
