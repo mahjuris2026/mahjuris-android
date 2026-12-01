@@ -384,7 +384,7 @@ async function afterLogin(u){
   splash.remove();
   begin(u);
   schedulePush(1000);
-  if(IS_ANDROID&&client){ client.rpc("note_android_login").then(()=>{},()=>{}); }
+  if(client&&online()) client.rpc(IS_ANDROID?"note_android_login":"note_web_login").then(()=>{},()=>{});
 }
 function begin(u){
   if(started) return; started=true; user=u||null;
