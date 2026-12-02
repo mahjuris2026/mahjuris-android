@@ -74,7 +74,7 @@ function mount(box,closeAcc){
 }
 
 /* ---------- aba Desenvolvedor ---------- */
-const UI={open:"acesso"};
+const UI={open:"quem"};
 function fld(id,label,inp){ const d=el("div","field"); const l=el("label",null,label); l.htmlFor=id; d.append(l,inp); return d; }
 function input(id,type,ph){ const i=el("input"); i.id=id; i.type=type||"text"; if(ph) i.placeholder=ph; i.autocomplete="off"; return i; }
 function select(id,opts,val){ const s=el("select"); s.id=id; opts.forEach(([v,n])=>{ const o=el("option",null,n); o.value=v; s.append(o); }); if(val!=null) s.value=val; return s; }
@@ -101,6 +101,7 @@ async function renderTab(box){
   const a=await check(); showTab(a);
   if(!a){ box.append(el("p","note","Esta aba é só da conta mestra.")); return; }
   box.append(el("p","note","Só você vê esta aba. Tudo aqui é conferido no servidor."));
+  section(box,"quem","Quem usa","Contas que entraram pelo site ou pelo app, da mais recente para a mais antiga. Toque em Dar Premium para liberar 1 ano de graça.",buildQuem);
   section(box,"acesso","Dar acesso grátis","Libere o Premium ou o "+DOC.nome+" de graça pelo e-mail. Se a pessoa ainda não tem conta, vale assim que ela criar a conta com esse e-mail, no app ou no site.",buildAcesso);
   section(box,"pacote","Dar pacote de cartas","Mande baralhos de presente para uma ou mais pessoas. Eles aparecem na aba Baralhos da pessoa na próxima vez que ela abrir o app ou o site, e ficam liberados mesmo no Free.",buildPacote);
   section(box,"cupom","Cupons","Cupom de acesso: a pessoa digita o código na tela de planos e ganha o plano por alguns dias. Cupom de desconto: vale na compra pelo site (a Google Play não aceita desconto próprio; no app, use os códigos promocionais do Play Console).",buildCupom);
@@ -128,6 +129,40 @@ async function buildAcesso(body){
     try{ const r=await rpc("admin_grant",{p_email:e,p_tipo:tp.value,p_dias:pz.value?+pz.value:null});
       say(m,TIPOS[r.tipo]+" liberado para "+r.email+" ("+dia(r.until)+")."+(r.conta?" Já está valendo: a pessoa só precisa abrir o app de novo.":" Vale assim que a pessoa criar a conta."),true); em.value=""; load(); }
     catch(err){ say(m,errMsg(err),false); } go.disabled=false; });
+  load();
+}
+
+function quando(d){ if(!d) return "—"; const t=new Date(d), h=(Date.now()-t.getTime())/36e5;
+  return h<24?"hoje "+t.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):t.toLocaleDateString("pt-BR"); }
+function planoDe(r){ if(r.plano) return TIPOS[r.plano]||r.plano; if(r.premium) return "Premium"+(r.premium_until?" até "+dia(r.premium_until):" sem prazo")+(r.premium_source==="cortesia"?" (grátis)":""); return "Free"; }
+async function buildQuem(body){
+  const onde=select("dev-onde",[["site","Usou pelo site"],["so_site","Só pelo site (nunca pelo app)"],["app","Usou pelo app"],["todos","Todos"]],"site");
+  const free=el("input"); free.type="checkbox"; free.id="dev-sofree"; free.checked=true;
+  const lf=el("label",null," Só quem está no Free"); lf.prepend(free); lf.style.cssText="display:flex;align-items:center;gap:6px";
+  const busca=input("dev-busca","search","e-mail ou nickname");
+  const m=msgEl(), info=el("p","note"), list=el("div"); list.style.cssText="display:flex;flex-direction:column;gap:8px";
+  const copiar=btn("Copiar os e-mails","btn small",async()=>{ const t=rows.map(r=>r.email).join("\n"); if(!t) return;
+    try{ await navigator.clipboard.writeText(t); say(m,rows.length+" e-mails copiados.",true); }catch(e){ say(m,"Não deu para copiar neste aparelho.",false); } });
+  copiar.style.alignSelf="flex-start";
+  const f=el("div","dy-row"); f.append(fld("dev-onde","Onde",onde),fld("dev-busca","Procurar",busca));
+  body.append(f,lf,el("p","note","\"Site\" conta quem criou a conta no site ou abriu o site depois desta versão."),info,copiar,m,list);
+  let rows=[], timer=0;
+  async function load(){
+    list.replaceChildren(el("p","note","Carregando…")); info.textContent="";
+    try{ rows=await rpc("admin_users",{p_onde:onde.value,p_so_free:free.checked,p_busca:busca.value.trim()||null})||[]; }
+    catch(e){ rows=[]; list.replaceChildren(el("p","note",/admin_users|function/i.test(errMsg(e))?"Falta rodar o arquivo supabase/usuarios.sql no Supabase (SQL Editor).":errMsg(e))); return; }
+    info.textContent=rows.length+(rows.length===1?" conta.":" contas.")+(rows.length>=1000?" Mostrando as 1.000 mais recentes.":"");
+    list.replaceChildren(); if(!rows.length) list.append(el("p","note","Ninguém com esse filtro."));
+    rows.forEach(r=>{ const c=card(); const t=el("strong",null,r.email+(r.nickname?" ("+r.nickname+")":"")); t.style.wordBreak="break-all";
+      const ondes=[(r.site_em||r.origem==="web")&&"site",(r.app_em||r.origem==="android")&&"app"].filter(Boolean).join(" e ")||"—";
+      c.append(t,el("p","note",planoDe(r)+" · usa: "+ondes+" · último acesso "+quando(r.ultimo_acesso)+" · conta desde "+dia(r.criada_em)));
+      if(!r.premium&&!r.plano){ const g=armed("Dar Premium 1 ano","Confirmar: dar Premium",async()=>{
+        try{ await rpc("admin_grant",{p_email:r.email,p_tipo:"premium",p_dias:365}); say(m,"Premium liberado para "+r.email+" até "+dia(Date.now()+365*864e5)+".",true); }
+        catch(e){ say(m,errMsg(e),false); } load(); }); g.style.alignSelf="flex-start"; c.append(g); }
+      list.append(c); });
+  }
+  onde.addEventListener("change",load); free.addEventListener("change",load);
+  busca.addEventListener("input",()=>{ clearTimeout(timer); timer=setTimeout(load,400); });
   load();
 }
 
